@@ -19,6 +19,51 @@ export default function Home() {
   const [relatedSearches, setRelatedSearches] = useState<RelatedSearch[]>([])
   const [currentJobId, setCurrentJobId] = useState<string | null>(null)
 
+  const loadExistingJob = async (jobId: string) => {
+    setIsLoading(true)
+    setProgress(0)
+    setStatusMessage('Loading saved analysis...')
+    setAnalyses([])
+    setCrossAnalysisReport(null)
+    setRelatedQuestions([])
+    setRelatedSearches([])
+
+    try {
+      console.log('[Frontend] Loading existing job:', jobId)
+      const response = await fetch(`/api/jobs/${jobId}`)
+
+      if (!response.ok) {
+        throw new Error('Failed to load saved analysis')
+      }
+
+      const job = await response.json()
+
+      if (job.status === 'completed' && job.results) {
+        console.log('[Frontend] Loaded existing job successfully')
+        setCurrentJobId(jobId)
+        setAnalyses(job.results.analyses)
+        setCrossAnalysisReport(job.results.crossAnalysisReport)
+
+        // Set related questions and searches from the first analysis
+        if (job.results.analyses.length > 0) {
+          const firstAnalysis = job.results.analyses[0]
+          setRelatedQuestions(firstAnalysis.serpResults.related_questions)
+          setRelatedSearches(firstAnalysis.serpResults.related_searches)
+        }
+
+        setProgress(100)
+        setStatusMessage('Analysis loaded!')
+        setIsLoading(false)
+      } else {
+        throw new Error('Analysis is not ready yet')
+      }
+    } catch (error: any) {
+      console.error('[Frontend] Load job error:', error)
+      alert(`Error: ${error.message}`)
+      setIsLoading(false)
+    }
+  }
+
   const handleSearch = async (queries: string[]) => {
     setIsLoading(true)
     setProgress(0)
@@ -167,7 +212,11 @@ export default function Home() {
       {/* Search Interface */}
       {!isLoading && !showResults && (
         <div className="min-h-screen">
-          <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+          <SearchBar
+            onSearch={handleSearch}
+            onLoadJob={loadExistingJob}
+            isLoading={isLoading}
+          />
         </div>
       )}
 
@@ -182,8 +231,11 @@ export default function Home() {
       {showResults && !isLoading && (
         <div className="flex flex-col h-screen">
           <ResultsHeader
-            onNewSearch={(query?: string) => {
-              if (query) {
+            onNewSearch={(query?: string, jobId?: string) => {
+              if (jobId) {
+                // Load existing job
+                loadExistingJob(jobId)
+              } else if (query) {
                 // If a query is provided, run a new analysis
                 const queries = query.split(',').map(q => q.trim()).filter(q => q)
                 if (queries.length > 0) {

@@ -5,6 +5,7 @@ import { scrapeUrls } from '@/lib/firecrawl';
 import { generateReport, generateCrossQueryAnalysis } from '@/lib/openai';
 import { uploadAnalysisFile, createVectorStoreWithFile } from '@/lib/assistant';
 import { QueryAnalysis } from '@/lib/types';
+import { withQueue } from '@/lib/firecrawl-queue';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -110,18 +111,32 @@ async function processJob(jobId: string) {
       jobId,
       baseProgress + 10,
       keyword,
-      'Scraping top 5 URLs...'
+      'Waiting for scraping slot...'
     );
 
-    const scrapedContent = await scrapeUrls(
-      urlsToScrape,
-      firecrawlApiKey,
-      async (current, total) => {
+    // Use queue to limit concurrent Firecrawl operations
+    const scrapedContent = await withQueue(
+      jobId,
+      `scrape-${keyword}`,
+      async () => {
         await updateJobProgress(
           jobId,
-          baseProgress + 10 + (current / 100) * 30,
+          baseProgress + 10,
           keyword,
-          `Scraping URLs... ${current}%`
+          'Scraping top 5 URLs...'
+        );
+
+        return await scrapeUrls(
+          urlsToScrape,
+          firecrawlApiKey,
+          async (current, total) => {
+            await updateJobProgress(
+              jobId,
+              baseProgress + 10 + (current / 100) * 30,
+              keyword,
+              `Scraping URLs... ${current}%`
+            );
+          }
         );
       }
     );

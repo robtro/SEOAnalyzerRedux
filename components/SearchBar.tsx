@@ -1,15 +1,50 @@
 'use client'
 
-import { useState, KeyboardEvent } from 'react'
+import { useState, KeyboardEvent, useEffect, useRef } from 'react'
+
+interface RecentQuery {
+  query: string
+  jobId: string
+  createdAt: number
+}
 
 interface SearchBarProps {
   onSearch: (queries: string[]) => void
+  onLoadJob?: (jobId: string) => void
   isLoading: boolean
 }
 
-export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
+export default function SearchBar({ onSearch, onLoadJob, isLoading }: SearchBarProps) {
   const [input, setInput] = useState('')
   const [isFocused, setIsFocused] = useState(false)
+  const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([])
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [selectedIndex, setSelectedIndex] = useState(-1)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  // Fetch recent queries when input changes
+  useEffect(() => {
+    if (input.trim().length > 0) {
+      fetchRecentQueries(input.trim())
+    } else {
+      setRecentQueries([])
+      setShowDropdown(false)
+    }
+  }, [input])
+
+  const fetchRecentQueries = async (search: string) => {
+    try {
+      const response = await fetch(`/api/jobs/recent-queries?search=${encodeURIComponent(search)}&limit=5`)
+      if (response.ok) {
+        const data = await response.json()
+        setRecentQueries(data.queries)
+        setShowDropdown(data.queries.length > 0)
+        setSelectedIndex(-1)
+      }
+    } catch (error) {
+      console.error('Failed to fetch recent queries:', error)
+    }
+  }
 
   const handleSearch = () => {
     if (!input.trim() || isLoading) return
@@ -21,15 +56,69 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
       .filter(q => q.length > 0)
 
     if (queries.length > 0) {
+      setShowDropdown(false)
       onSearch(queries)
+    }
+  }
+
+  const handleSelectQuery = (recentQuery: RecentQuery, loadExisting: boolean = false) => {
+    setInput(recentQuery.query)
+    setShowDropdown(false)
+
+    if (loadExisting && onLoadJob) {
+      // Load existing job results
+      onLoadJob(recentQuery.jobId)
+    } else {
+      // Run new analysis
+      onSearch([recentQuery.query])
     }
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault()
-      handleSearch()
+
+      // If a suggestion is selected, use it
+      if (selectedIndex >= 0 && selectedIndex < recentQueries.length) {
+        handleSelectQuery(recentQueries[selectedIndex], true)
+      } else {
+        handleSearch()
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setSelectedIndex(prev =>
+        prev < recentQueries.length - 1 ? prev + 1 : prev
+      )
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setSelectedIndex(prev => prev > -1 ? prev - 1 : -1)
+    } else if (e.key === 'Escape') {
+      setShowDropdown(false)
+      setSelectedIndex(-1)
     }
+  }
+
+  // Handle click outside to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const formatTimeAgo = (timestamp: number) => {
+    const seconds = Math.floor((Date.now() - timestamp) / 1000)
+    if (seconds < 60) return 'just now'
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return `${minutes}m ago`
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return `${hours}h ago`
+    const days = Math.floor(hours / 24)
+    return `${days}d ago`
   }
 
   return (
@@ -42,7 +131,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
       </div>
 
       {/* Search Bar - Google-style */}
-      <div className="mb-8">
+      <div className="mb-8 relative" ref={dropdownRef}>
         <div
           className={`flex items-center w-full bg-white dark:bg-gray-800 rounded-full border border-gray-300 dark:border-gray-600 px-5 py-4 transition-all duration-200 ${
             isFocused
@@ -92,6 +181,52 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
             </button>
           )}
         </div>
+
+        {/* Autocomplete Dropdown */}
+        {showDropdown && recentQueries.length > 0 && (
+          <div
+            className="absolute left-0 right-0 mx-auto bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-lg overflow-hidden z-50 mt-2"
+            style={{ maxWidth: '584px' }}
+          >
+            {recentQueries.map((query, index) => (
+              <div
+                key={`${query.jobId}-${index}`}
+                className={`px-5 py-3 cursor-pointer transition-colors ${
+                  index === selectedIndex
+                    ? 'bg-gray-100 dark:bg-gray-700'
+                    : 'hover:bg-gray-50 dark:hover:bg-gray-750'
+                }`}
+                onClick={() => handleSelectQuery(query, true)}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3 flex-1">
+                    <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="text-sm text-gray-800 dark:text-gray-200" style={{ fontFamily: 'Lexend', fontWeight: 400 }}>
+                      {query.query}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-400" style={{ fontFamily: 'Lexend', fontWeight: 400 }}>
+                      {formatTimeAgo(query.createdAt)}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleSelectQuery(query, false)
+                      }}
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                      style={{ fontFamily: 'Lexend', fontWeight: 400 }}
+                    >
+                      Re-run
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Buttons - Google-style */}

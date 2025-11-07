@@ -162,3 +162,75 @@ export async function cleanupOldJobs(maxAgeMs: number = 24 * 60 * 60 * 1000): Pr
     console.error('Failed to cleanup old jobs:', error);
   }
 }
+
+/**
+ * Get all jobs sorted by most recent
+ */
+export async function getAllJobs(): Promise<Job[]> {
+  try {
+    await initJobsDir();
+    const files = await fs.readdir(JOBS_DIR);
+    const jobs: Job[] = [];
+
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue;
+
+      try {
+        const filePath = path.join(JOBS_DIR, file);
+        const data = await fs.readFile(filePath, 'utf-8');
+        const job: Job = JSON.parse(data);
+        jobs.push(job);
+      } catch (parseError) {
+        // Skip corrupted job files
+        console.warn(`[Jobs] Skipping corrupted job file: ${file}`);
+      }
+    }
+
+    // Sort by most recent first
+    return jobs.sort((a, b) => b.createdAt - a.createdAt);
+  } catch (error) {
+    console.error('Failed to get all jobs:', error);
+    return [];
+  }
+}
+
+export interface RecentQuery {
+  query: string;
+  jobId: string;
+  createdAt: number;
+  status: Job['status'];
+}
+
+/**
+ * Get recent unique queries with their job IDs
+ * Returns the most recent job for each unique query
+ */
+export async function getRecentQueries(limit: number = 50): Promise<RecentQuery[]> {
+  const allJobs = await getAllJobs();
+  const queryMap = new Map<string, RecentQuery>();
+
+  // Get completed jobs only
+  const completedJobs = allJobs.filter(job => job.status === 'completed');
+
+  for (const job of completedJobs) {
+    for (const query of job.queries) {
+      const normalizedQuery = query.toLowerCase().trim();
+
+      // Only add if we haven't seen this query or if this job is more recent
+      if (!queryMap.has(normalizedQuery) ||
+          job.createdAt > (queryMap.get(normalizedQuery)?.createdAt || 0)) {
+        queryMap.set(normalizedQuery, {
+          query: query, // Keep original casing
+          jobId: job.id,
+          createdAt: job.createdAt,
+          status: job.status,
+        });
+      }
+    }
+  }
+
+  // Convert to array and sort by most recent, then limit
+  return Array.from(queryMap.values())
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, limit);
+}
