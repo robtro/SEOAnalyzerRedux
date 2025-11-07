@@ -165,7 +165,7 @@ export default function ReportDisplay({
                       const isOpen = expandedSections[sectionKey] ?? false
 
                       return (
-                        <Disclosure key={sectionIdx} open={isOpen}>
+                        <Disclosure key={sectionIdx} defaultOpen={isOpen}>
                           {({ open }) => (
                             <div className="border border-gray-200 dark:border-gray-700 rounded-lg">
                               <Disclosure.Button
@@ -232,7 +232,7 @@ export default function ReportDisplay({
                       const isOpen = expandedSections[sectionKey] ?? false
 
                       return (
-                        <Disclosure key={sectionIdx} open={isOpen}>
+                        <Disclosure key={sectionIdx} defaultOpen={isOpen}>
                           {({ open }) => (
                             <div className="border border-gray-200 dark:border-gray-700 rounded-lg">
                               <Disclosure.Button
