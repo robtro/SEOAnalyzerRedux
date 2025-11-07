@@ -34,7 +34,11 @@ export async function POST(request: NextRequest) {
     console.log(`[API] Created job ${job.id} for queries:`, queries);
 
     // Trigger background processing (fire and forget)
-    fetch(`${request.nextUrl.origin}/api/jobs/process`, {
+    // Use localhost to avoid SSL issues in production
+    const port = process.env.PORT || '3000';
+    const baseUrl = `http://localhost:${port}`;
+
+    fetch(`${baseUrl}/api/jobs/process`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jobId: job.id }),
