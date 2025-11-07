@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #202124;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #202124;
+    --foreground: #e8eaed;
+  }
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: 'Lexend', sans-serif;
+  font-weight: 200;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+}
+
+/* Report content styling */
+.report-content {
+  font-family: 'Lexend', sans-serif;
+}
+
+.report-content h1 {
+  font-weight: 600;
+  font-family: 'Lexend', sans-serif;
+  margin-bottom: 0.5rem;
+}
+
+.report-content h2 {
+  font-weight: 600;
+  font-family: 'Lexend', sans-serif;
+  margin-top: 2rem;
+  margin-bottom: 1rem;
+}
+
+.report-content h3,
+.report-content h4,
+.report-content h5,
+.report-content h6 {
+  font-weight: 600;
+  font-family: 'Lexend', sans-serif;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.report-content p,
+.report-content li,
+.report-content td,
+.report-content span {
+  font-weight: 200;
+  font-family: 'Lexend', sans-serif;
+  line-height: 1.7;
+}
+
+.report-content strong,
+.report-content b {
+  font-weight: 600;
+}
+
+.report-content hr {
+  margin: 3rem 0;
+  border: none;
+  border-top: 1px solid #e5e7eb;
+}
+
+.dark .report-content hr {
+  border-top-color: #374151;
+}
+
+.report-content ul {
+  margin: 1rem 0;
+}
+
+.report-content li {
+  margin-bottom: 0.5rem;
+}
