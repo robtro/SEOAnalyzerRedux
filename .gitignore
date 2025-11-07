@@ -37,3 +37,4 @@ next-env.d.ts
 
 # job data
 /.jobs/
+/.firecrawl-queue/
