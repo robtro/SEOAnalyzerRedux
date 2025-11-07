@@ -77,7 +77,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
             placeholder="Search keywords to analyze"
             disabled={isLoading}
             className="flex-1 text-base outline-none bg-transparent dark:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ fontWeight: 200 }}
+            style={{ fontWeight: 400 }}
           />
 
           {/* Clear Button */}
@@ -100,7 +100,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
           onClick={handleSearch}
           disabled={isLoading || !input.trim()}
           className="bg-gray-50 dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-300 px-6 py-3 rounded hover:shadow-md hover:ring-1 hover:ring-gray-200 dark:hover:ring-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"
-          style={{ fontWeight: 200 }}
+          style={{ fontWeight: 400 }}
         >
           {isLoading ? 'Analyzing...' : 'SEO Analysis'}
         </button>
@@ -108,7 +108,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
 
       {/* Tip text */}
       <div className="text-center">
-        <p className="text-sm text-gray-500 dark:text-gray-400" style={{ fontWeight: 200 }}>
+        <p className="text-sm text-gray-500 dark:text-gray-400" style={{ fontWeight: 400 }}>
           Tip: Separate multiple keywords with commas for cross-query analysis
         </p>
       </div>

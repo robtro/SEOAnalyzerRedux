@@ -3,7 +3,7 @@
 import { useState, KeyboardEvent } from 'react'
 
 interface ResultsHeaderProps {
-  onNewSearch: () => void
+  onNewSearch: (query?: string) => void
 }
 
 export default function ResultsHeader({ onNewSearch }: ResultsHeaderProps) {
@@ -11,8 +11,8 @@ export default function ResultsHeader({ onNewSearch }: ResultsHeaderProps) {
 
   const handleSearch = () => {
     if (!input.trim()) return
-    // For now, just trigger new search
-    onNewSearch()
+    // Pass the query to trigger new search
+    onNewSearch(input.trim())
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -58,7 +58,7 @@ export default function ResultsHeader({ onNewSearch }: ResultsHeaderProps) {
               onKeyDown={handleKeyDown}
               placeholder="Search keywords to analyze"
               className="flex-1 text-sm outline-none bg-transparent dark:text-white"
-              style={{ fontWeight: 200 }}
+              style={{ fontWeight: 400 }}
             />
 
             {input && (

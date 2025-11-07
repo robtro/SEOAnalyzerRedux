@@ -17,17 +17,20 @@ export default function Home() {
   const [crossAnalysisReport, setCrossAnalysisReport] = useState<string | null>(null)
   const [relatedQuestions, setRelatedQuestions] = useState<RelatedQuestion[]>([])
   const [relatedSearches, setRelatedSearches] = useState<RelatedSearch[]>([])
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null)
 
   const handleSearch = async (queries: string[]) => {
     setIsLoading(true)
     setProgress(0)
-    setStatusMessage('Initializing analysis...')
+    setStatusMessage('Creating job...')
     setAnalyses([])
     setCrossAnalysisReport(null)
     setRelatedQuestions([])
     setRelatedSearches([])
 
     try {
+      // Step 1: Create job
+      console.log('[Frontend] Submitting queries:', queries)
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: {
@@ -37,73 +40,90 @@ export default function Home() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to start analysis')
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to start analysis')
       }
 
-      const reader = response.body?.getReader()
-      const decoder = new TextDecoder()
+      const { jobId } = await response.json()
+      console.log('[Frontend] Job created:', jobId)
+      setCurrentJobId(jobId)
+      setStatusMessage('Job created, processing...')
 
-      if (!reader) {
-        throw new Error('No response body')
-      }
+      // Step 2: Poll for job status
+      const pollInterval = 2000 // 2 seconds
+      let pollCount = 0
 
-      let buffer = ''
+      const poll = async () => {
+        try {
+          pollCount++
+          console.log(`[Frontend] Polling job ${jobId} (attempt ${pollCount})`)
 
-      while (true) {
-        const { done, value } = await reader.read()
+          const statusResponse = await fetch(`/api/jobs/${jobId}`)
 
-        if (done) break
-
-        const chunk = decoder.decode(value, { stream: true })
-        buffer += chunk
-
-        // Process complete SSE messages (ending with \n\n)
-        const messages = buffer.split('\n\n')
-        // Keep the last incomplete message in the buffer
-        buffer = messages.pop() || ''
-
-        for (const message of messages) {
-          const lines = message.split('\n')
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const event: ProgressEvent = JSON.parse(line.slice(6))
-
-                setStatusMessage(event.message)
-
-                if (event.progress !== undefined) {
-                  setProgress(event.progress)
-                }
-
-                if (event.status === 'complete' && event.data) {
-                  setAnalyses(event.data.analyses)
-                  setCrossAnalysisReport(event.data.crossAnalysisReport)
-
-                  // Set related questions and searches from the first analysis
-                  if (event.data.analyses.length > 0) {
-                    const firstAnalysis = event.data.analyses[0]
-                    setRelatedQuestions(firstAnalysis.serpResults.related_questions)
-                    setRelatedSearches(firstAnalysis.serpResults.related_searches)
-                  }
-                }
-
-                if (event.status === 'error') {
-                  alert(`Error: ${event.message}`)
-                  setIsLoading(false)
-                  return
-                }
-              } catch (e) {
-                console.error('Failed to parse SSE event:', e, 'Line:', line)
-              }
-            }
+          if (!statusResponse.ok) {
+            throw new Error('Failed to fetch job status')
           }
+
+          const job = await statusResponse.json()
+          console.log('[Frontend] Job status:', {
+            status: job.status,
+            progress: job.progress,
+            currentQuery: job.currentQuery,
+            currentStep: job.currentStep,
+          })
+
+          // Update UI
+          setProgress(job.progress || 0)
+
+          if (job.currentQuery && job.currentStep) {
+            setStatusMessage(`${job.currentStep} - "${job.currentQuery}"`)
+          } else if (job.currentStep) {
+            setStatusMessage(job.currentStep)
+          } else if (job.currentQuery) {
+            setStatusMessage(`Processing "${job.currentQuery}"`)
+          }
+
+          // Handle job completion
+          if (job.status === 'completed' && job.results) {
+            console.log('[Frontend] Job completed successfully')
+            setAnalyses(job.results.analyses)
+            setCrossAnalysisReport(job.results.crossAnalysisReport)
+
+            // Set related questions and searches from the first analysis
+            if (job.results.analyses.length > 0) {
+              const firstAnalysis = job.results.analyses[0]
+              setRelatedQuestions(firstAnalysis.serpResults.related_questions)
+              setRelatedSearches(firstAnalysis.serpResults.related_searches)
+            }
+
+            setProgress(100)
+            setStatusMessage('Analysis complete!')
+            setIsLoading(false)
+            return
+          }
+
+          // Handle job failure
+          if (job.status === 'failed') {
+            console.error('[Frontend] Job failed:', job.error)
+            alert(`Error: ${job.error || 'Analysis failed'}`)
+            setIsLoading(false)
+            return
+          }
+
+          // Continue polling
+          setTimeout(poll, pollInterval)
+        } catch (error: any) {
+          console.error('[Frontend] Polling error:', error)
+          alert(`Error: ${error.message}`)
+          setIsLoading(false)
         }
       }
+
+      // Start polling
+      setTimeout(poll, pollInterval)
     } catch (error: any) {
-      console.error('Analysis error:', error)
+      console.error('[Frontend] Analysis error:', error)
       alert(`Error: ${error.message}`)
-    } finally {
       setIsLoading(false)
     }
   }
@@ -162,11 +182,21 @@ export default function Home() {
       {showResults && !isLoading && (
         <div className="flex flex-col h-screen">
           <ResultsHeader
-            onNewSearch={() => {
-              setAnalyses([])
-              setCrossAnalysisReport(null)
-              setRelatedQuestions([])
-              setRelatedSearches([])
+            onNewSearch={(query?: string) => {
+              if (query) {
+                // If a query is provided, run a new analysis
+                const queries = query.split(',').map(q => q.trim()).filter(q => q)
+                if (queries.length > 0) {
+                  handleSearch(queries)
+                }
+              } else {
+                // If no query (logo click), just clear results
+                setAnalyses([])
+                setCrossAnalysisReport(null)
+                setRelatedQuestions([])
+                setRelatedSearches([])
+                setCurrentJobId(null)
+              }
             }}
           />
           <div className="flex flex-1 overflow-hidden">
@@ -178,8 +208,18 @@ export default function Home() {
               analyses={analyses}
               crossAnalysisReport={crossAnalysisReport}
               onDownload={handleDownload}
+              onTabChange={(index) => {
+                // Update sidebar data based on selected tab
+                const selectedAnalysis = analyses[index]
+                if (selectedAnalysis) {
+                  setRelatedQuestions(selectedAnalysis.serpResults.related_questions)
+                  setRelatedSearches(selectedAnalysis.serpResults.related_searches)
+                }
+              }}
             />
-            <ChatSidebar />
+            <ChatSidebar
+              jobId={currentJobId}
+            />
           </div>
         </div>
       )}

@@ -22,7 +22,7 @@ export default function Sidebar({ relatedQuestions, relatedSearches }: SidebarPr
                 <div
                   key={idx}
                   className="text-sm text-blue-600 dark:text-blue-400 hover:underline cursor-pointer bg-gray-50 dark:bg-gray-800 px-3 py-2 rounded-lg"
-                  style={{ fontWeight: 200 }}
+                  style={{ fontWeight: 400 }}
                 >
                   {search.query}
                 </div>
@@ -43,10 +43,10 @@ export default function Sidebar({ relatedQuestions, relatedSearches }: SidebarPr
                   key={idx}
                   className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 cursor-pointer border border-gray-200 dark:border-gray-700"
                 >
-                  <summary className="text-sm text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400" style={{ fontWeight: 200 }}>
+                  <summary className="text-sm text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400" style={{ fontWeight: 400 }}>
                     {question.question}
                   </summary>
-                  <p className="mt-2 text-xs text-gray-600 dark:text-gray-400 leading-relaxed" style={{ fontWeight: 200 }}>
+                  <p className="mt-2 text-xs text-gray-600 dark:text-gray-400 leading-relaxed" style={{ fontWeight: 400 }}>
                     {question.snippet}
                   </p>
                 </details>
@@ -56,7 +56,7 @@ export default function Sidebar({ relatedQuestions, relatedSearches }: SidebarPr
         )}
 
         {relatedSearches.length === 0 && relatedQuestions.length === 0 && (
-          <p className="text-gray-500 dark:text-gray-400 text-sm" style={{ fontWeight: 200 }}>
+          <p className="text-gray-500 dark:text-gray-400 text-sm" style={{ fontWeight: 400 }}>
             No related searches or questions available
           </p>
         )}
