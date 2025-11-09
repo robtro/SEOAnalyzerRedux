@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import SearchBar from '@/components/SearchBar'
-import LoadingAnimation from '@/components/LoadingAnimation'
+import ProcessingView from '@/components/ProcessingView'
 import Sidebar from '@/components/Sidebar'
 import ReportDisplay from '@/components/ReportDisplay'
 import ResultsHeader from '@/components/ResultsHeader'
@@ -13,6 +13,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [statusMessage, setStatusMessage] = useState('')
+  const [submittedQuery, setSubmittedQuery] = useState('')
   const [analyses, setAnalyses] = useState<QueryAnalysis[]>([])
   const [crossAnalysisReport, setCrossAnalysisReport] = useState<string | null>(null)
   const [relatedQuestions, setRelatedQuestions] = useState<RelatedQuestion[]>([])
@@ -23,6 +24,7 @@ export default function Home() {
     setIsLoading(true)
     setProgress(0)
     setStatusMessage('Loading saved analysis...')
+    setSubmittedQuery('Loading analysis...')
     setAnalyses([])
     setCrossAnalysisReport(null)
     setRelatedQuestions([])
@@ -43,6 +45,11 @@ export default function Home() {
         setCurrentJobId(jobId)
         setAnalyses(job.results.analyses)
         setCrossAnalysisReport(job.results.crossAnalysisReport)
+
+        // Set submitted query from job queries
+        if (job.queries && job.queries.length > 0) {
+          setSubmittedQuery(job.queries.join(', '))
+        }
 
         // Set related questions and searches from the first analysis
         if (job.results.analyses.length > 0) {
@@ -68,6 +75,7 @@ export default function Home() {
     setIsLoading(true)
     setProgress(0)
     setStatusMessage('Creating job...')
+    setSubmittedQuery(queries.join(', '))
     setAnalyses([])
     setCrossAnalysisReport(null)
     setRelatedQuestions([])
@@ -220,11 +228,13 @@ export default function Home() {
         </div>
       )}
 
-      {/* Loading State */}
-      {isLoading && (
-        <div className="flex items-center justify-center min-h-screen">
-          <LoadingAnimation message={statusMessage} progress={progress} />
-        </div>
+      {/* Loading/Processing State */}
+      {isLoading && submittedQuery && (
+        <ProcessingView
+          query={submittedQuery}
+          statusMessage={statusMessage}
+          progress={progress}
+        />
       )}
 
       {/* Results Layout */}
@@ -248,6 +258,7 @@ export default function Home() {
                 setRelatedQuestions([])
                 setRelatedSearches([])
                 setCurrentJobId(null)
+                setSubmittedQuery('')
               }
             }}
           />

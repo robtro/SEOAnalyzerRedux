@@ -16,7 +16,7 @@ body {
   color: var(--foreground);
   background: var(--background);
   font-family: 'Lexend', sans-serif;
-  font-weight: 200;
+  font-weight: 300;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -57,7 +57,7 @@ h1, h2, h3, h4, h5, h6 {
 .report-content li,
 .report-content td,
 .report-content span {
-  font-weight: 200;
+  font-weight: 300;
   font-family: 'Lexend', sans-serif;
   line-height: 1.7;
 }
@@ -83,4 +83,25 @@ h1, h2, h3, h4, h5, h6 {
 
 .report-content li {
   margin-bottom: 0.5rem;
+}
+
+/* Animations */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 500ms ease-out forwards;
+}
+
+/* Fix for animations */
+[class*="animate-"] {
+  animation-fill-mode: both;
 }

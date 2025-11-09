@@ -229,15 +229,17 @@ Generate a comprehensive, structured SEO analysis following this EXACT format:
 
 1. **relatedQuestions**: Extract and list all related questions (People Also Ask)
 2. **relatedSearches**: Extract and list all related search queries
-3. **perPageAnalysis**: For EACH of the top 10 URLs, analyze:
+3. **perPageAnalysis**: For EACH of the top 10 URLs, provide:
    - rank (number)
    - url (string)
-   - titleTag (the page's title)
-   - metaDescription (the page's description/snippet)
-   - intentType (e.g., "Commercial/Product", "Informational/Review", "Transactional")
-   - pageType (e.g., "Product Page", "Reviews & Guides", "Blog Post")
+   - titleTag (string) - Use the actual scraped title if available, otherwise use the SERP title from "Top 10 Ranking Results"
+   - metaDescription (string) - Use the actual scraped meta description if available, otherwise use the SERP snippet from "Top 10 Ranking Results"
+   - intentType (e.g., "Commercial/Product", "Informational/Review", "Transactional") - Infer from available data
+   - pageType (e.g., "Product Page", "Reviews & Guides", "Blog Post") - Infer from title, URL pattern, and available content
 
-4. **commonalities**: Identify patterns across top results:
+   IMPORTANT: Provide analysis for ALL 10 URLs. For URLs with full scraped content, use detailed analysis. For URLs without scraped content, analyze based on the SERP title, snippet, and URL to determine intent type and page type.
+
+4. **commonalities**: Identify patterns across top results (focus on scraped content where available):
    - topics: Common topics covered (name, count, ranks array)
    - formats: Content formats used (name, count, ranks array)
    - engagementElements: Interactive elements (name, count, ranks array)
@@ -247,7 +249,7 @@ Generate a comprehensive, structured SEO analysis following this EXACT format:
 
 6. **suggestedContentOutline**: Provide:
    - overallIntent: Primary search intent
-   - mainTopics: Array of H2 sections with sub-points and source URLs
+   - mainTopics: Array of 8 H2 sections with sub-points and source URLs (if there is insufficient information for 8 comprehensive sections, provide at least 5)
 
 7. **contentGaps**: Identify opportunities:
    - methodology: Explain how gaps were identified
@@ -255,7 +257,7 @@ Generate a comprehensive, structured SEO analysis following this EXACT format:
 
 8. **keyInsights**: List 5-7 actionable insights as bullet points
 
-Be thorough and detailed in your analysis. Use actual data from the scraped content.`
+Be thorough and detailed in your analysis. Use actual data from the scraped content where available, and SERP data (title, snippet, URL) for non-scraped URLs.`
 
   const completion = await openai.chat.completions.create({
     model: 'gpt-4o-mini',
@@ -304,16 +306,11 @@ function formatReportAsMarkdown(
   // Per-Page Analysis
   markdown += `## Per-Page Analysis\n\n`
   report.perPageAnalysis.forEach((page: any) => {
-    if (scrapedContent.some(sc => sc.position === page.rank)) {
-      markdown += `**Rank ${page.rank}** | ${page.url}\n`
-      markdown += `- **Title Tag**: ${page.titleTag}\n`
-      markdown += `- **Meta Description**: ${page.metaDescription}\n`
-      markdown += `- **Intent Type**: ${page.intentType}\n`
-      markdown += `- **Page Type**: ${page.pageType}\n\n`
-    } else {
-      markdown += `**Rank ${page.rank}** | ${page.url}\n`
-      markdown += `- Rank ${page.rank} (non-scraped)\n\n`
-    }
+    markdown += `**Rank ${page.rank}** | ${page.url}\n`
+    markdown += `- **Title Tag**: ${page.titleTag}\n`
+    markdown += `- **Meta Description**: ${page.metaDescription}\n`
+    markdown += `- **Intent Type**: ${page.intentType}\n`
+    markdown += `- **Page Type**: ${page.pageType}\n\n`
   })
 
   // Commonalities Across Top Results
