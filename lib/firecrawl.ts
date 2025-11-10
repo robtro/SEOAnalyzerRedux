@@ -20,7 +20,7 @@ async function scrapeBatch(
   const batchRequest = {
     urls: urlsList,
     formats: ['markdown'],
-    onlyMainContent: true,
+    onlyMainContent: true,  // Extract main content only (supported in v2)
   }
 
   const headers = {
@@ -28,14 +28,37 @@ async function scrapeBatch(
     'Content-Type': 'application/json',
   }
 
-  const response = await fetch('https://api.firecrawl.dev/v2/batch/scrape', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(batchRequest),
-  })
+  // Add timeout to prevent hanging requests
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
+
+  let response
+  try {
+    response = await fetch('https://api.firecrawl.dev/v2/batch/scrape', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(batchRequest),
+      signal: controller.signal,
+    })
+    clearTimeout(timeoutId)
+  } catch (error: any) {
+    clearTimeout(timeoutId)
+    if (error.name === 'AbortError') {
+      console.log('[Batch Scrape] Request timed out after 30 seconds, skipping retries')
+      throw new Error('SKIP_BATCH_RETRIES: Firecrawl batch request timed out after 30 seconds')
+    }
+    throw error
+  }
 
   if (!response.ok) {
     const errorText = await response.text()
+
+    // If it's a 502/503, don't retry batch - go straight to sequential
+    if (response.status === 502 || response.status === 503) {
+      console.log(`[Batch Scrape] Firecrawl service unavailable (${response.status}), skipping retries`)
+      throw new Error(`SKIP_BATCH_RETRIES: Firecrawl service unavailable (${response.status})`)
+    }
+
     throw new Error(`Firecrawl batch request failed: ${response.status} ${response.statusText} - ${errorText}`)
   }
 
@@ -64,29 +87,87 @@ async function scrapeBatch(
 
     const statusData: FirecrawlBatchResponse = await statusResponse.json()
 
-    if (statusData.status === 'completed' && statusData.data) {
-      const scrapedContent: ScrapedContent[] = statusData.data.map((item, idx) => {
-        const urlInfo = filteredUrls[idx]
-        return {
-          url: urlInfo.url,
-          title: item.metadata?.title || urlInfo.title,
-          markdown: item.markdown || '',
-          position: urlInfo.position,
-          word_count: item.markdown ? item.markdown.split(/\s+/).length : 0,
-        }
-      })
+    // Calculate real progress from Firecrawl data
+    const realProgress = statusData.total && statusData.total > 0
+      ? Math.floor((statusData.completed || 0) / statusData.total * 100)
+      : 0
 
+    // Check if scraping is complete
+    // Option 1: Status is explicitly 'completed'
+    // Option 2: All URLs are scraped (completed >= total) AND data is available
+    const isComplete =
+      statusData.status === 'completed' ||
+      (statusData.total &&
+       statusData.completed &&
+       statusData.completed >= statusData.total &&
+       statusData.data &&
+       statusData.data.length > 0)
+
+    // Log progress for debugging
+    console.log(
+      `[Batch Scrape] status="${statusData.status}", ` +
+      `completed=${statusData.completed || 0}/${statusData.total || 0} (${realProgress}%), ` +
+      `failed=${statusData.failed || 0}, ` +
+      `isComplete=${isComplete}`
+    )
+
+    if (isComplete) {
+      console.log(`[Batch Scrape] Status is completed, checking data...`)
+      console.log(`[Batch Scrape] Data exists: ${!!statusData.data}, Data length: ${statusData.data?.length || 0}`)
+
+      // Log warnings for failed scrapes
+      if (statusData.failed && statusData.failed > 0) {
+        console.warn(`[Batch Scrape] ${statusData.failed} URLs failed to scrape`)
+      }
+
+      console.log(`[Batch Scrape] Mapping ${statusData.data.length} results by URL...`)
+
+      // Map scraped data by source URL for accurate matching
+      const dataByUrl = new Map(
+        statusData.data.map(item => [item.metadata?.sourceURL || '', item])
+      )
+
+      // Match with original URLs and filter out failures
+      const scrapedContent: ScrapedContent[] = filteredUrls
+        .map(urlInfo => {
+          const scrapedData = dataByUrl.get(urlInfo.url)
+          if (!scrapedData) {
+            console.warn(`[Batch Scrape] URL failed or missing: ${urlInfo.url}`)
+            return null
+          }
+
+          return {
+            url: urlInfo.url,
+            title: scrapedData.metadata?.title || urlInfo.title,
+            markdown: scrapedData.markdown || '',
+            position: urlInfo.position,
+            word_count: scrapedData.markdown ? scrapedData.markdown.split(/\s+/).length : 0,
+          }
+        })
+        .filter((item): item is ScrapedContent => item !== null)
+
+      // Ensure we got at least some data
+      if (scrapedContent.length === 0) {
+        throw new Error(`All ${statusData.total} URLs failed to scrape`)
+      }
+
+      console.log(`[Batch Scrape] Completed successfully: ${scrapedContent.length}/${filteredUrls.length} URLs scraped`)
+      console.log(`[Batch Scrape] About to return results and exit polling...`)
+
+      // Report 100% completion
+      if (onProgress) {
+        onProgress(100, 100)
+      }
+
+      console.log(`[Batch Scrape] RETURNING RESULTS NOW`)
       return scrapedContent
     } else if (statusData.status === 'failed') {
       throw new Error('Batch scrape job failed')
     }
 
-    if (onProgress) {
-      const progress = Math.min(
-        Math.floor(((Date.now() - startTime) / maxWait) * 100),
-        99
-      )
-      onProgress(progress, 100)
+    // Continue polling if status is 'scraping' - report real progress
+    if (onProgress && statusData.total && statusData.total > 0) {
+      onProgress(realProgress, 100)
     }
 
     await new Promise(resolve => setTimeout(resolve, pollInterval))
@@ -125,7 +206,7 @@ async function scrapeUrlSequentially(
         onlyMainContent: true,
       }
 
-      const response = await fetch('https://api.firecrawl.dev/v1/scrape', {
+      const response = await fetch('https://api.firecrawl.dev/v2/scrape', {
         method: 'POST',
         headers,
         body: JSON.stringify(scrapeRequest),
@@ -186,6 +267,12 @@ export async function scrapeUrls(
       return await scrapeBatch(filteredUrls, apiKey, onProgress)
     } catch (error: any) {
       console.error(`Batch scrape attempt ${attempt} failed:`, error.message)
+
+      // If Firecrawl service is unavailable (502/503), skip retries and go straight to sequential
+      if (error.message && error.message.startsWith('SKIP_BATCH_RETRIES')) {
+        console.log('[Batch Scrape] Firecrawl service unavailable, skipping retries and using sequential scraping')
+        break // Exit retry loop immediately
+      }
 
       if (attempt < maxBatchRetries) {
         console.log(`Waiting ${batchRetryDelay / 1000} seconds before retry...`)

@@ -32,7 +32,7 @@ export async function getOrCreateAssistant(apiKey: string): Promise<string> {
 - Why certain recommendations were made
 - Specific details from analyzed pages
 
-Always reference specific URLs, rankings, and content when answering questions. Be helpful and conversational while staying focused on the analysis data provided.`,
+Always reference specific URLs, rankings, and content when answering questions. Be helpful and conversational while staying focused on the analysis data provided. Do not go off topic. You source for information is your vector store. Answer the users question and move on. Do not offer suggestions, feedback, do not state 'if you need anything else, let me know' and anything along those lines.`,
     model: 'gpt-4o-mini',
     tools: [{ type: 'file_search' }],
   });

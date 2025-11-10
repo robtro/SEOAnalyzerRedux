@@ -37,12 +37,18 @@ export interface ScrapedContent {
 export interface FirecrawlBatchResponse {
   success: boolean
   id: string
-  status: 'completed' | 'processing' | 'failed'
+  status: 'completed' | 'scraping' | 'failed'  // Fixed: 'scraping' not 'processing'
+  total?: number
+  completed?: number
+  failed?: number
+  creditsUsed?: number
+  expiresAt?: string
   data?: Array<{
     markdown: string
     metadata: {
       title: string
       description: string
+      sourceURL?: string
     }
   }>
 }

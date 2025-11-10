@@ -63,12 +63,30 @@ export async function createJob(queries: string[]): Promise<Job> {
 }
 
 /**
- * Save job to disk
+ * Save job to disk using atomic write to prevent corruption
  */
 export async function saveJob(job: Job): Promise<void> {
   const filePath = path.join(JOBS_DIR, `${job.id}.json`);
+  const tempPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+
   job.updatedAt = Date.now();
-  await fs.writeFile(filePath, JSON.stringify(job, null, 2));
+
+  try {
+    // Write to temporary file first
+    await fs.writeFile(tempPath, JSON.stringify(job, null, 2), 'utf-8');
+
+    // Atomic rename - this is atomic on most filesystems
+    // If another process is reading, they get the old or new version, never corrupted
+    await fs.rename(tempPath, filePath);
+  } catch (error) {
+    // Clean up temp file on error
+    try {
+      await fs.unlink(tempPath);
+    } catch {
+      // Ignore cleanup errors
+    }
+    throw error;
+  }
 }
 
 /**
@@ -78,8 +96,26 @@ export async function getJob(jobId: string): Promise<Job | null> {
   try {
     const filePath = path.join(JOBS_DIR, `${jobId}.json`);
     const data = await fs.readFile(filePath, 'utf-8');
-    return JSON.parse(data);
+
+    try {
+      return JSON.parse(data);
+    } catch (parseError) {
+      // File is corrupted, log and return null
+      console.error(`[Jobs] Corrupted job file detected: ${jobId}.json - ${parseError}`);
+      console.error(`[Jobs] Corrupted content (first 200 chars): ${data.slice(0, 200)}`);
+
+      // Optionally: Move corrupted file to .corrupted for debugging
+      try {
+        await fs.rename(filePath, `${filePath}.corrupted.${Date.now()}`);
+        console.log(`[Jobs] Moved corrupted file to backup`);
+      } catch {
+        // Ignore rename errors
+      }
+
+      return null;
+    }
   } catch (error) {
+    // File doesn't exist or can't be read
     return null;
   }
 }
@@ -94,7 +130,8 @@ export async function updateJobStatus(
 ): Promise<void> {
   const job = await getJob(jobId);
   if (!job) {
-    throw new Error(`Job ${jobId} not found`);
+    console.warn(`[Jobs] Cannot update status for job ${jobId} - job not found (may have been deleted or corrupted)`);
+    return; // Gracefully skip instead of throwing
   }
 
   job.status = status;
@@ -123,7 +160,8 @@ export async function updateJobProgress(
 ): Promise<void> {
   const job = await getJob(jobId);
   if (!job) {
-    throw new Error(`Job ${jobId} not found`);
+    console.warn(`[Jobs] Cannot update progress for job ${jobId} - job not found (may have been deleted or corrupted)`);
+    return; // Gracefully skip instead of throwing
   }
 
   job.progress = Math.min(100, Math.max(0, progress));
