@@ -120,6 +120,11 @@ async function scrapeBatch(
         console.warn(`[Batch Scrape] ${statusData.failed} URLs failed to scrape`)
       }
 
+      // Type guard to ensure data exists
+      if (!statusData.data || statusData.data.length === 0) {
+        throw new Error('Batch scrape completed but no data was returned')
+      }
+
       console.log(`[Batch Scrape] Mapping ${statusData.data.length} results by URL...`)
 
       // Map scraped data by source URL for accurate matching
