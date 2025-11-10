@@ -194,53 +194,57 @@ async function processJob(jobId: string) {
     await updateJobProgress(jobId, 95, undefined, 'Cross-query analysis complete');
   }
 
-  // Step 5: Upload analysis file for chatbot
-  console.log(`[Processor] Uploading analysis file for job ${jobId}`);
-  await updateJobProgress(jobId, 96, undefined, 'Preparing chatbot...');
+  // Mark job as completed immediately so user can see results
+  console.log(`[Processor] Job ${jobId} completed successfully`);
+  await updateJobStatus(jobId, 'completed', {
+    results: {
+      analyses,
+      crossAnalysisReport: crossAnalysisReport || null,
+    },
+    progress: 100,
+    currentStep: 'Complete',
+  });
 
+  // Step 5: Upload analysis file for chatbot (in background, don't block completion)
+  console.log(`[Processor] Starting background upload for Lucky assistant...`);
+  uploadVectorStoreInBackground(jobId, analyses, crossAnalysisReport || null, openaiApiKey);
+}
+
+/**
+ * Upload vector store in background without blocking job completion
+ */
+async function uploadVectorStoreInBackground(
+  jobId: string,
+  analyses: QueryAnalysis[],
+  crossAnalysisReport: string | null,
+  openaiApiKey: string
+) {
   try {
-    console.log(`[Processor] Step 5a: Starting file upload for job ${jobId}`);
+    console.log(`[Assistant] Starting file upload for job ${jobId}`);
     const fileId = await uploadAnalysisFile(
       analyses,
-      crossAnalysisReport || null,
+      crossAnalysisReport,
       jobId,
       openaiApiKey
     );
-    console.log(`[Processor] Step 5b: File uploaded successfully, fileId: ${fileId}`);
+    console.log(`[Assistant] File uploaded successfully, fileId: ${fileId}`);
 
-    console.log(`[Processor] Step 5c: Creating vector store for job ${jobId}`);
+    console.log(`[Assistant] Creating vector store for job ${jobId}`);
     const vectorStoreId = await createVectorStoreWithFile(fileId, jobId, openaiApiKey);
-    console.log(`[Processor] Step 5d: Vector store created, vectorStoreId: ${vectorStoreId}`);
+    console.log(`[Assistant] Vector store created, vectorStoreId: ${vectorStoreId}`);
 
-    console.log(`[Processor] Uploaded file ${fileId} to vector store ${vectorStoreId}`);
-
-    // Mark as completed with results and file info
-    console.log(`[Processor] Job ${jobId} completed successfully`);
-    await updateJobStatus(jobId, 'completed', {
-      results: {
-        analyses,
-        crossAnalysisReport: crossAnalysisReport || null,
-      },
-      fileId,
-      vectorStoreId,
-      progress: 100,
-      currentStep: 'Complete',
-    });
-  } catch (fileError: any) {
-    console.error(`[Processor] Failed to upload file for job ${jobId}:`);
-    console.error(`[Processor] Error name: ${fileError?.name}`);
-    console.error(`[Processor] Error message: ${fileError?.message}`);
-    console.error(`[Processor] Error stack:`, fileError?.stack);
-    console.error(`[Processor] Full error:`, fileError);
-    // Still mark as completed, just without file
-    await updateJobStatus(jobId, 'completed', {
-      results: {
-        analyses,
-        crossAnalysisReport: crossAnalysisReport || null,
-      },
-      progress: 100,
-      currentStep: 'Complete',
-      error: `File upload failed: ${fileError?.message || 'Unknown error'}`,
-    });
+    // Update job with vector store info
+    const job = await getJob(jobId);
+    if (job) {
+      await updateJobStatus(jobId, 'completed', {
+        ...job,
+        fileId,
+        vectorStoreId,
+      });
+      console.log(`[Assistant] Updated job ${jobId} with vector store info`);
+    }
+  } catch (error: any) {
+    console.error(`[Assistant] Failed to upload vector store for job ${jobId}:`, error);
+    // Don't fail the job, just log the error - Lucky assistant won't be available
   }
 }
