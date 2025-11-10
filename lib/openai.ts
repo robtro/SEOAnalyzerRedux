@@ -274,9 +274,7 @@ Be thorough and detailed in your analysis. Use actual data from the scraped cont
     ],
     // temperature removed - GPT-5 models only support default value of 1
     max_completion_tokens: 16000,  // Increased to 16K for comprehensive, detailed reports with full content
-    // @ts-expect-error - GPT-5 parameters not yet in OpenAI SDK v6.8.1 types
     reasoning_effort: 'low',  // SEO analysis is structured/deterministic, doesn't need heavy reasoning
-    // @ts-expect-error - GPT-5 parameters not yet in OpenAI SDK v6.8.1 types
     verbosity: 'high',  // Generate comprehensive, detailed analysis with full explanations
     response_format: {
       type: "json_schema",
@@ -285,7 +283,8 @@ Be thorough and detailed in your analysis. Use actual data from the scraped cont
         schema: reportSchema,
         strict: true
       }
-    }
+    },
+    store: true,  // Store requests in OpenAI dashboard for usage tracking and debugging
   })
 
   const structuredReport = JSON.parse(completion.choices[0]?.message?.content || '{}')
@@ -321,27 +320,27 @@ function formatReportAsMarkdown(
   // Commonalities Across Top Results
   markdown += `---\n\n## Commonalities Across Top Results\n\n`
 
-  markdown += `**Topics**\n`
+  markdown += `**Topics**\n\n`
   report.commonalities.topics.forEach((topic: any) => {
-    markdown += `• ${topic.name} — **${topic.count}** (ranks [${topic.ranks.join(', ')}])\n`
+    markdown += `- ${topic.name} — **${topic.count}** (ranks [${topic.ranks.join(', ')}])\n`
   })
   markdown += `\n`
 
-  markdown += `**Formats/Structures**\n`
+  markdown += `**Formats/Structures**\n\n`
   report.commonalities.formats.forEach((format: any) => {
-    markdown += `• ${format.name} — **${format.count}** (ranks [${format.ranks.join(', ')}])\n`
+    markdown += `- ${format.name} — **${format.count}** (ranks [${format.ranks.join(', ')}])\n`
   })
   markdown += `\n`
 
-  markdown += `**Engagement Elements**\n`
+  markdown += `**Engagement Elements**\n\n`
   report.commonalities.engagementElements.forEach((element: any) => {
-    markdown += `• ${element.name} — **${element.count}** (ranks [${element.ranks.join(', ')}])\n`
+    markdown += `- ${element.name} — **${element.count}** (ranks [${element.ranks.join(', ')}])\n`
   })
   markdown += `\n`
 
-  markdown += `**Length Patterns**\n`
+  markdown += `**Length Patterns**\n\n`
   report.commonalities.lengthPatterns.forEach((pattern: any) => {
-    markdown += `• ${pattern.pattern} — **${pattern.count}** (ranks [${pattern.ranks.join(', ')}])\n`
+    markdown += `- ${pattern.pattern} — **${pattern.count}** (ranks [${pattern.ranks.join(', ')}])\n`
   })
   markdown += `\n`
 
@@ -374,9 +373,9 @@ function formatReportAsMarkdown(
   })
 
   // Key Insights
-  markdown += `---\n\n## Key Insights\n`
+  markdown += `---\n\n## Key Insights\n\n`
   report.keyInsights.forEach((insight: string) => {
-    markdown += `• ${insight}\n`
+    markdown += `- ${insight}\n`
   })
   markdown += `\n`
 
