@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, KeyboardEvent, useEffect, useRef } from 'react'
+import { apiFetch } from '@/lib/api'
 
 interface RecentQuery {
   query: string
@@ -31,7 +32,7 @@ export default function ResultsHeader({ onNewSearch }: ResultsHeaderProps) {
 
   const fetchRecentQueries = async (search: string) => {
     try {
-      const response = await fetch(`/api/jobs/recent-queries?search=${encodeURIComponent(search)}&limit=5`)
+      const response = await apiFetch(`/api/jobs/recent-queries?search=${encodeURIComponent(search)}&limit=5`)
       if (response.ok) {
         const data = await response.json()
         setRecentQueries(data.queries)

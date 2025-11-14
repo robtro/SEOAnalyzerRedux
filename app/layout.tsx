@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   description: 'Analyze search results and generate comprehensive SEO reports with AI',
 }
 
+// Force dynamic rendering for authentication middleware
+export const dynamic = 'force-dynamic'
+
 export default function RootLayout({
   children,
 }: {

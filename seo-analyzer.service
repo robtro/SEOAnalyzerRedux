@@ -1,0 +1,24 @@
+[Unit]
+Description=SEO Analyzer Next.js Application
+After=network.target
+
+[Service]
+Type=simple
+User=rob
+WorkingDirectory=/home/rob/SEO/seoanalyzeragent-main
+Environment="NODE_ENV=production"
+Environment="PORT=3000"
+Environment="PATH=/home/rob/.nvm/versions/node/v21.7.3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ExecStart=/home/rob/.nvm/versions/node/v21.7.3/bin/npm start
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=seo-analyzer
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

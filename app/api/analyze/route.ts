@@ -38,9 +38,18 @@ export async function POST(request: NextRequest) {
     const port = process.env.PORT || '3000';
     const baseUrl = `http://localhost:${port}`;
 
-    fetch(`${baseUrl}/api/jobs/process`, {
+    // Include basePath in the URL (configured in next.config.js)
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '/seo-analyzer';
+
+    // Get internal API secret for bypassing auth middleware
+    const internalSecret = process.env.INTERNAL_API_SECRET || 'default-secret-change-in-production';
+
+    fetch(`${baseUrl}${basePath}/api/jobs/process`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Secret': internalSecret,
+      },
       body: JSON.stringify({ jobId: job.id }),
     }).catch(err => {
       console.error('[API] Failed to trigger job processing:', err);

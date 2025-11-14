@@ -8,6 +8,7 @@ import ReportDisplay from '@/components/ReportDisplay'
 import ResultsHeader from '@/components/ResultsHeader'
 import ChatSidebar from '@/components/ChatSidebar'
 import { QueryAnalysis, ProgressEvent, RelatedQuestion, RelatedSearch } from '@/lib/types'
+import { apiFetch, getApiUrl } from '@/lib/api'
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false)
@@ -32,7 +33,7 @@ export default function Home() {
 
     try {
       console.log('[Frontend] Loading existing job:', jobId)
-      const response = await fetch(`/api/jobs/${jobId}`)
+      const response = await apiFetch(`/api/jobs/${jobId}`)
 
       if (!response.ok) {
         throw new Error('Failed to load saved analysis')
@@ -84,7 +85,7 @@ export default function Home() {
     try {
       // Step 1: Create job
       console.log('[Frontend] Submitting queries:', queries)
-      const response = await fetch('/api/analyze', {
+      const response = await apiFetch('/api/analyze', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -111,7 +112,7 @@ export default function Home() {
           pollCount++
           console.log(`[Frontend] Polling job ${jobId} (attempt ${pollCount})`)
 
-          const statusResponse = await fetch(`/api/jobs/${jobId}`)
+          const statusResponse = await apiFetch(`/api/jobs/${jobId}`)
 
           if (!statusResponse.ok) {
             throw new Error('Failed to fetch job status')

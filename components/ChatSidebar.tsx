@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { apiFetch } from '@/lib/api'
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -45,7 +46,7 @@ export default function ChatSidebar({ jobId }: ChatSidebarProps) {
     setIsLoading(true)
 
     try {
-      const response = await fetch('/api/chat', {
+      const response = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
